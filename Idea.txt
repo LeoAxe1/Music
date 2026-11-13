@@ -1,0 +1,2 @@
+what if, I will give a page as an argument to my service function, so I will my alert.
+or maybe I should finally make a nornal window. I guess I have to stick with second idea, because what's the point of pop up display
