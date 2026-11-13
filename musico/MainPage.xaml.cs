@@ -3,8 +3,8 @@ using Microsoft.Maui.ApplicationModel;
 using Microsoft.Maui.Controls;
 using Microsoft.Maui.Storage;
 using System.Collections.ObjectModel;
-using TL;
-using WTelegram;
+using musico.Services;
+using System.Threading.Tasks;
 //using Plugin.Maui.Audio;
 //using static Android.Icu.Text.CaseMap;
 
@@ -12,175 +12,88 @@ namespace musico
 {
     public partial class MainPage : ContentPage
     {
-        private Client? _client;
-        public ObservableCollection<AudioTrack> Tracks { get; set; } = new();
+        private readonly TelegramMusicService _tgService;
+        private bool _isBusy;
 
         public MainPage()
         {
             InitializeComponent();
-            MusicCollectionView.ItemsSource = Tracks;
-            this.Loaded += MainPage_Loaded;
+            _tgService = new TelegramMusicService(apiId: 39059212, apiHash: "9f740f49224d556980cbd134399204ff");
         }
-
-        private async void MainPage_Loaded(object? sender, EventArgs e)
-        {
-            this.Loaded -= MainPage_Loaded;
-
-            // Небольшая задержка для корректного отображения диалогов в WinUI
-            await Task.Delay(300);
-
-            // 1. Сначала дожидаемся полной авторизации
-            bool isLogged = await LoggingProcess();
-
-            // 2. Только после успешного входа загружаем треки
-            if (isLogged)
-            {
-                await LoadMusicFromChatAsync("DREAMCORE NOSTALGIA");
-            }
-        }
-        //REFACTOR
-        async public Task<bool> LoggingProcess()
+        private async Task InitializeAndLoadAsync()
         {
             try
             {
-                string sessionPath = Path.Combine(FileSystem.AppDataDirectory, "WTelegram.session");
+                bool isLogged = await _tgService.LoginAsync
+               (
+                   EnterPhoneNumber: () => DisplayPromptAsync(
+                       "Вход",
+                       "Введите номер телефона (+7...):",
+                       keyboard: Keyboard.Telephone),
 
-                // Удаляем старую сессию, если ранее происходили ошибки авторизации
-                // GARBAGE
-                //if (File.Exists(sessionPath))
-                //{
-                //    File.Delete(sessionPath);
-                //}
+                   onCodeRequired: () => DisplayPromptAsync(
+                       "Подтверждение",
+                       "Введите код из Telegram:",
+                       keyboard: Keyboard.Numeric),
 
-                _client = new Client(
-                    apiID: 39059212,
-                    apiHash: "9f740f49224d556980cbd134399204ff",
-                    sessionPathname: sessionPath
-                );
+                   onPasswordRequired: () => DisplayPromptAsync(
+                       "2FA",
+                       "Введите облачный пароль:"),
 
-                string? needed = await _client.Login("+79937411301");
-                while (needed != null)
+                   onNameRequired: () => DisplayPromptAsync(
+                       "Регистрация",
+                       "Введите ваше имя:"),
+
+                   onEmailRequired: () => DisplayPromptAsync(
+                       "Привязка почты",
+                       "Введите ваш Email:",
+                       keyboard: Keyboard.Email),
+
+                   onEmailCodeRequired: () => DisplayPromptAsync(
+                       "Подтверждение почты",
+                       "Введите код из письма:",
+                       keyboard: Keyboard.Numeric)
+               );
+
+                if (!isLogged) return;
+
+
+                var navigationParameter = new Dictionary<string, object>
                 {
-                    if (needed == "verification_code")
-                    {
-                        string code = await DisplayPromptAsync(
-                            title: "Подтверждение",
-                            message: "Введите код из Telegram:",
-                            placeholder: "XXXXX");
+                    { "ClientTgService", _tgService }
+                };
 
-                        if (string.IsNullOrWhiteSpace(code)) return false;
-
-                        needed = await _client.Login(code);
-                    }
-                    else if (needed == "password")
-                    {
-                        string password = await DisplayPromptAsync(
-                            title: "Двухэтапная аутентификация",
-                            message: "Введите ваш облачный пароль Telegram:",
-                            placeholder: "Пароль");
-
-                        if (string.IsNullOrWhiteSpace(password)) return false;
-
-                        needed = await _client.Login(password);
-                    }
-                }
-
-                await DisplayAlert("Успешно", $"Вы вошли как {_client.User.first_name}!", "ОК");
-                return true;
+                await Shell.Current.GoToAsync(nameof(TracksMenuPage), navigationParameter);
             }
             catch (TL.RpcException rpcEx)
             {
-                // Показывает точную причину от серверов Telegram, если произошла ошибка
+                // Отображение точной ошибки
                 await DisplayAlert("Ошибка Telegram API", $"{rpcEx.Message} (Код: {rpcEx.Code})", "ОК");
-                return false;
             }
             catch (Exception ex)
             {
                 await DisplayAlert("Ошибка", ex.Message, "ОК");
-                return false;
             }
-
         }
-
-        private async Task LoadMusicFromChatAsync(string chatNameOrUsername)
+        /// <summary>
+        /// Нажатие кнопки авторизации. Когда нажали, блокируем её, 
+        /// чтобы не создавать мусор в виде клиентов-объектов
+        /// </summary>
+        /// <param name="sender"></param>
+        /// <param name="e"></param>
+        private async void OnSingInClicked(object? sender, EventArgs e)
         {
-            if (_client == null) return;
+            if (_isBusy) return; // Игнорируем повторные нажатия
 
-            Tracks.Clear();
-            
-            //Переменная хранящая ссылку на чат
-            InputPeer? peer = null;
-
-            if (chatNameOrUsername.Equals("Избранное", StringComparison.OrdinalIgnoreCase))
+            try
             {
-                peer = InputPeer.Self;
+                _isBusy = true;
+                await InitializeAndLoadAsync();
             }
-            else
+            finally
             {
-                var dialogs = await _client.Messages_GetAllDialogs();
-                foreach (var chat in dialogs.chats.Values)
-                {
-                    if (chat.Title.Contains(chatNameOrUsername, StringComparison.OrdinalIgnoreCase) ||
-                       (chat is Channel ch && ch.username == chatNameOrUsername))
-                    {
-                        peer = chat;
-                        break;
-                    }
-                }
+                _isBusy = false;
             }
-
-            if (peer == null)
-            {
-                await DisplayAlert("Ошибка", "Чат не найден", "ОК");
-                return;
-            }
-
-            // Фильтруем сообщения, где находим исключительно музыку
-            var searchResult = await _client.Messages_Search
-            (
-                peer: peer,
-                q: "",
-                filter: new InputMessagesFilterMusic(),
-                limit: 50
-            );
-
-            MainThread.BeginInvokeOnMainThread(() =>
-            {
-                foreach (var msgBase in searchResult.Messages)
-                {
-                    if (msgBase is Message msg &&
-                        msg.media is MessageMediaDocument mediaDoc &&
-                        mediaDoc.document is Document doc)
-                    {
-                        var audio = doc.attributes.OfType<DocumentAttributeAudio>().FirstOrDefault();
-                        if (audio != null)
-                        {
-                            var duration = TimeSpan.FromSeconds(audio.duration);
-
-                            Tracks.Add(new AudioTrack
-                            {
-                                Title = string.IsNullOrWhiteSpace(audio.title) ? doc.Filename : audio.title,
-                                Performer = string.IsNullOrWhiteSpace(audio.performer) ? "Неизвестен" : audio.performer,
-                                DurationFormatted = duration.ToString(@"mm\:ss"),
-                                TelegramDocument = doc
-                            });
-                        }
-                    }
-                }
-            });
         }
-        //REFACTOR
-        private void OnCounterClicked(object? sender, EventArgs e)
-        {
-
-        }
-
-
-
-
-
-
-
-
     }
 }

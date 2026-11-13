@@ -66,19 +66,15 @@
 	</ItemGroup>
 
 	<ItemGroup>
-	  <Compile Update="MUSORDROP.xaml.cs">
-	    <DependentUpon>MUSORDROP.xaml</DependentUpon>
+	  <Compile Update="TracksMenuPage.xaml.cs">
+	    <DependentUpon>TracksMenuPage.xaml</DependentUpon>
 	  </Compile>
 	</ItemGroup>
 
 	<ItemGroup>
-	  <MauiXaml Update="MUSORDROP.xaml">
+	  <MauiXaml Update="TracksMenuPage.xaml">
 	    <Generator>MSBuild:Compile</Generator>
 	  </MauiXaml>
-	</ItemGroup>
-
-	<ItemGroup>
-	  <Folder Include="Services\" />
 	</ItemGroup>
 
 </Project>
