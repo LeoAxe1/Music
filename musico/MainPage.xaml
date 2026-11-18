@@ -10,7 +10,7 @@
          
             <Button
                 x:Name="SignInButton"
-                Text="Log In" 
+                Text="Telegram" 
                 SemanticProperties.Hint="Sing In"
                 Clicked="OnSingInClicked"
                 HorizontalOptions="Fill" 

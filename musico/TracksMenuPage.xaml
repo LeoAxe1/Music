@@ -1,44 +1,113 @@
 <?xml version="1.0" encoding="utf-8" ?>
-     
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="musico.TracksMenuPage"
              Title="TracksMenuPage">
-    <VerticalStackLayout>
-        
-        <Label 
-            Text="Welcome to .NET MAUI!"
-            VerticalOptions="Center" 
-            HorizontalOptions="Center" />
 
-        <CollectionView x:Name="MusicCollectionView">
+    <Grid RowDefinitions="Auto, *, Auto">
+
+        <!-- Строка 0: Заголовок -->
+        <Picker x:Name="ChatsPicker"
+            Title="Выберите чат с музыкой"
+            ItemsSource="{Binding ChatNames}"
+            SelectedIndexChanged="OnChatSelected" />
+
+        <!-- Строка 1: Список треков с поддержкой выбора -->
+        <CollectionView Grid.Row="1" 
+                        x:Name="MusicCollectionView"
+                        SelectionMode="Single"
+                        SelectionChanged="OnTrackSelectionChanged">
             <CollectionView.ItemTemplate>
                 <DataTemplate>
                     <Grid Padding="12" ColumnDefinitions="*, Auto" RowDefinitions="Auto, Auto">
                         <!-- Название трека -->
                         <Label Grid.Row="0" Grid.Column="0"
-                       Text="{Binding Title}"
-                       FontAttributes="Bold"
-                       FontSize="16"
-                       LineBreakMode="TailTruncation" />
+                               Text="{Binding Title}"
+                               FontAttributes="Bold"
+                               FontSize="16"
+                               LineBreakMode="TailTruncation" />
 
                         <!-- Исполнитель -->
                         <Label Grid.Row="1" Grid.Column="0"
-                       Text="{Binding Performer}"
-                       FontSize="13"
-                       TextColor="Gray"
-                       LineBreakMode="TailTruncation" />
+                               Text="{Binding Performer}"
+                               FontSize="13"
+                               TextColor="Gray"
+                               LineBreakMode="TailTruncation" />
 
                         <!-- Длительность трека -->
                         <Label Grid.Row="0" Grid.RowSpan="2" Grid.Column="1"
-                       Text="{Binding DurationFormatted}"
-                       VerticalOptions="Center"
-                       FontSize="14"
-                       TextColor="Gray" />
+                               Text="{Binding DurationFormatted}"
+                               VerticalOptions="Center"
+                               FontSize="14"
+                               TextColor="Gray" />
                     </Grid>
                 </DataTemplate>
             </CollectionView.ItemTemplate>
         </CollectionView>
 
-    </VerticalStackLayout>
+        <!-- Строка 2: Панель управления плеером -->
+        <Border Grid.Row="2"
+                x:Name="PlayerPanel"
+                IsVisible="False"
+                BackgroundColor="#1E1E1E"
+                StrokeThickness="0"
+                Padding="15,10">
+
+            <Grid ColumnDefinitions="*, Auto" ColumnSpacing="10">
+
+                <!-- Информация о текущем треке -->
+                <VerticalStackLayout Grid.Column="0" VerticalOptions="Center">
+                    <Label x:Name="CurrentTitleLabel"
+                           Text="Название трека"
+                           TextColor="White"
+                           FontSize="15"
+                           FontAttributes="Bold"
+                           LineBreakMode="TailTruncation" />
+
+                    <Label x:Name="CurrentPerformerLabel"
+                           Text="Исполнитель"
+                           TextColor="#AAAAAA"
+                           FontSize="12"
+                           LineBreakMode="TailTruncation" />
+                </VerticalStackLayout>
+
+                <!-- Кнопки управления -->
+                <HorizontalStackLayout Grid.Column="1" 
+                                       Spacing="8" 
+                                       VerticalOptions="Center">
+
+                    <Button Text="⏮"
+                            Clicked="OnPrevClicked"
+                            BackgroundColor="Transparent"
+                            TextColor="White"
+                            FontSize="18"
+                            WidthRequest="44"
+                            HeightRequest="44"
+                            Padding="0" />
+
+                    <Button x:Name="PlayPauseButton"
+                            Text="⏸"
+                            Clicked="OnPlayPauseClicked"
+                            BackgroundColor="#2E7D32"
+                            TextColor="White"
+                            FontSize="18"
+                            CornerRadius="22"
+                            WidthRequest="44"
+                            HeightRequest="44"
+                            Padding="0" />
+
+                    <Button Text="⏭"
+                            Clicked="OnNextClicked"
+                            BackgroundColor="Transparent"
+                            TextColor="White"
+                            FontSize="18"
+                            WidthRequest="44"
+                            HeightRequest="44"
+                            Padding="0" />
+                </HorizontalStackLayout>
+
+            </Grid>
+        </Border>
+
+    </Grid>
 </ContentPage>

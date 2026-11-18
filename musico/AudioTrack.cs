@@ -12,5 +12,6 @@ namespace musico
         public string Performer { get; set; } = "Неизвестный исполнитель";
         public string DurationFormatted { get; set; } = "00:00";
         public Document? TelegramDocument { get; set; }
+        public string? LocalFilePath { get; set; }
     }
 }

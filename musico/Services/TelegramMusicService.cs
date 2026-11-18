@@ -10,7 +10,6 @@ namespace musico.Services
 {
     public class TelegramMusicService : IAsyncDisposable
     {
-
         private Client? _client;
         private readonly string _sessionPath;
         private readonly int _apiId;
@@ -29,6 +28,28 @@ namespace musico.Services
             _apiId = apiId;
             _apiHash = apiHash;
             _sessionPath = Path.Combine(FileSystem.AppDataDirectory, "WTelegram.session");
+          
+        }
+
+        /// <summary>
+        /// Возвращает список названий всех чатов и каналов для Picker
+        /// </summary>
+        public async Task<List<string>> GetAllChatNamesAsync()
+        {
+            if (_client == null) throw new InvalidOperationException("Клиент не авторизован.");
+
+            var chatNames = new List<string> { "Избранное" }; 
+
+            Messages_Dialogs dialogs = await _client.Messages_GetAllDialogs();
+            foreach (ChatBase chat in dialogs.chats.Values)
+            {
+                if (!string.IsNullOrWhiteSpace(chat.Title))
+                {
+                    chatNames.Add(chat.Title);
+                }
+            }
+
+            return chatNames;
         }
 
         /// <summary>
@@ -70,7 +91,7 @@ namespace musico.Services
         /// <summary>
         /// Процесс авторизации
         /// </summary>
-        /// <param name="onPhoneRequired"></param>
+        /// <param name="EnterPhoneNumber"></param>
         /// <param name="onCodeRequired"></param>
         /// <param name="onPasswordRequired"></param>
         /// <returns></returns>
@@ -94,7 +115,8 @@ namespace musico.Services
                 _client = new Client(_apiId, _apiHash, _sessionPath);
                 // Если сессия уже валидна, Login("") сразу вернет null
                 // (по документационным комментариям)
-                string? needed = await _client.Login(await EnterPhoneNumber());
+                string? phonenumber = await EnterPhoneNumber();
+                string? needed = await _client.Login(phonenumber);
                 while (needed != null)
                 {
                     string? input = needed switch
@@ -197,6 +219,37 @@ namespace musico.Services
             }
 
             return tracks;
+        }
+
+        /// <summary>
+        /// Наружу отдаем только безопасный метод скачивания
+        /// </summary>
+        /// <param name="track"></param>
+        /// <returns></returns>
+        public async Task<string> DownloadTrackAsync(AudioTrack track)
+        {
+            if (track.TelegramDocument == null)
+                throw new ArgumentException("У трека отсутствует TelegramDocument.");
+            if (!string.IsNullOrEmpty(track.LocalFilePath) && File.Exists(track.LocalFilePath))
+                return track.LocalFilePath;
+
+            // Используем уникальный ID документа вместо Title, чтобы избежать ошибок с символами
+            string fileName = $"{track.TelegramDocument.id}.mp3";
+            string localPath = Path.Combine(FileSystem.CacheDirectory, fileName);
+
+            if (!File.Exists(localPath))
+            {
+                string tempPath = localPath + ".tmp";
+                using (var fileStream = File.Create(tempPath))
+                {
+                    await _client.DownloadFileAsync(track.TelegramDocument, fileStream);
+                }
+
+                File.Move(tempPath, localPath, overwrite: true);
+            }
+
+            track.LocalFilePath = localPath;
+            return localPath;
         }
     }
 }
